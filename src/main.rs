@@ -84,7 +84,9 @@ fn main() {
         CalculatorParserError::ExpectedToken(CalculatorToken::Semicolon),
     );
 
-    let calculator_parser = Apply(Seq(number_parser, semicolon_parser));
+    let statement_parser = Apply(Seq(number_parser, semicolon_parser), |v| v.0);
+
+    let calculator_parser = statement_parser;
 
     let tokenized = calculator_tokenizer
         .parse("4;".chars().peekable())

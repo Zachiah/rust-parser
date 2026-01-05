@@ -107,11 +107,11 @@ impl<T: Copy, O, E, CB: Fn(Option<T>) -> Result<O, E>> Parser for TransformToken
     }
 }
 
-pub struct Apply<P: Parser, CB: Fn(P::Output)>(pub P, pub CB);
+pub struct Apply<P: Parser, O, CB: Fn(P::Output) -> O>(pub P, pub CB);
 
-impl<P: Parser, CB: Fn(P::Output)> Parser for Apply<P, CB> {
+impl<P: Parser, O, CB: Fn(P::Output) -> O> Parser for Apply<P, O, CB> {
     type Input = P::Input;
-    type Output = CB::Output;
+    type Output = O;
     type Error = P::Error;
 
     fn read<It: Iterator<Item = Self::Input> + Clone>(
