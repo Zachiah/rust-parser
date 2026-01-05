@@ -41,6 +41,7 @@ pub trait Parser {
     }
 }
 
+#[derive(Clone)]
 pub struct Seq<P1: Parser, P2: Parser<Input = P1::Input>>(pub P1, pub P2);
 
 impl<P1: Parser, P2: Parser<Input = P1::Input, Error = P1::Error>> Parser for Seq<P1, P2> {
@@ -56,6 +57,7 @@ impl<P1: Parser, P2: Parser<Input = P1::Input, Error = P1::Error>> Parser for Se
     }
 }
 
+#[derive(Clone)]
 pub struct Filter<P: Parser, CB: Fn(&P::Output) -> bool>(pub P, pub CB);
 
 impl<P: Parser, CB: Fn(&P::Output) -> bool> Parser for Filter<P, CB> {
@@ -73,6 +75,7 @@ impl<P: Parser, CB: Fn(&P::Output) -> bool> Parser for Filter<P, CB> {
     }
 }
 
+#[derive(Clone)]
 pub struct Value<T: Copy + PartialEq, E: Copy>(pub T, pub E);
 impl<T: Copy + PartialEq, E: Copy> Parser for Value<T, E> {
     type Input = T;
@@ -90,6 +93,7 @@ impl<T: Copy + PartialEq, E: Copy> Parser for Value<T, E> {
     }
 }
 
+#[derive(Clone)]
 pub struct TransformToken<T: Copy, O, E, CB: Fn(Option<T>) -> Result<O, E>>(
     pub CB,
     pub PhantomData<T>,
@@ -107,6 +111,7 @@ impl<T: Copy, O, E, CB: Fn(Option<T>) -> Result<O, E>> Parser for TransformToken
     }
 }
 
+#[derive(Clone)]
 pub struct Apply<P: Parser, O, CB: Fn(P::Output) -> O>(pub P, pub CB);
 
 impl<P: Parser, O, CB: Fn(P::Output) -> O> Parser for Apply<P, O, CB> {

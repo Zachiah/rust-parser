@@ -9,7 +9,7 @@ use crate::parser::{Apply, Seq, TransformToken, Value};
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 enum CalculatorToken {
-    Number(i32),
+    Number(f32),
     Add,
     Subtract,
     Multiply,
@@ -64,6 +64,41 @@ impl Parser for CalculatorTokenizer {
 enum CalculatorParserError {
     TokenizerError(CalculatorTokenizerError),
     ExpectedToken(CalculatorToken),
+    ExpectedNumber,
+    ExpectedOperator,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Operator {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+
+#[derive(Debug, Clone)]
+enum Expression {
+    Number(f32),
+    Operation(Box<Expression>, Operator, Box<Expression>),
+}
+
+impl Expression {
+    fn evaluate(self) -> f32 {
+        match self {
+            Expression::Number(n) => n,
+            Expression::Operation(a, op, b) => {
+                let ae = a.evaluate();
+                let be = b.evaluate();
+
+                match op {
+                    Operator::Add => ae + be,
+                    Operator::Subtract => ae - be,
+                    Operator::Multiply => ae * be,
+                    Operator::Divide => ae / be,
+                }
+            }
+        }
+    }
 }
 
 fn main() {
@@ -72,11 +107,34 @@ fn main() {
     let number_parser = TransformToken(
         |tok: Option<Result<CalculatorToken, CalculatorTokenizerError>>| match tok {
             Some(Ok(CalculatorToken::Number(n))) => Ok(n),
-            _ => Err(CalculatorParserError::ExpectedToken(
-                CalculatorToken::Number(0),
-            )),
+            _ => Err(CalculatorParserError::ExpectedNumber),
         },
         PhantomData {},
+    );
+
+    let operator_parser = TransformToken(
+        |tok: Option<Result<CalculatorToken, CalculatorTokenizerError>>| match tok {
+            Some(Ok(CalculatorToken::Add)) => Ok(Operator::Add),
+            Some(Ok(CalculatorToken::Subtract)) => Ok(Operator::Subtract),
+            Some(Ok(CalculatorToken::Multiply)) => Ok(Operator::Multiply),
+            Some(Ok(CalculatorToken::Divide)) => Ok(Operator::Divide),
+            _ => Err(CalculatorParserError::ExpectedOperator),
+        },
+        PhantomData {},
+    );
+
+    let operation_parser = Apply(
+        Seq(
+            Seq(number_parser.clone(), operator_parser),
+            number_parser.clone(),
+        ),
+        |v| {
+            Expression::Operation(
+                Box::new(Expression::Number(v.0.0)),
+                v.0.1,
+                Box::new(Expression::Number(v.1)),
+            )
+        },
     );
 
     let semicolon_parser = Value(
@@ -84,15 +142,18 @@ fn main() {
         CalculatorParserError::ExpectedToken(CalculatorToken::Semicolon),
     );
 
-    let statement_parser = Apply(Seq(number_parser, semicolon_parser), |v| v.0);
+    let statement_parser = Apply(Seq(operation_parser, semicolon_parser), |v| v.0);
 
     let calculator_parser = statement_parser;
 
     let tokenized = calculator_tokenizer
-        .parse("4;".chars().peekable())
+        .parse("4 / 5;".chars().peekable())
         .peekable();
 
-    let parsed = calculator_parser.parse(tokenized);
+    let parsed = calculator_parser
+        .parse(tokenized)
+        .map(|exp| exp.and_then(|e| Ok(e.evaluate())))
+        .collect::<Vec<_>>();
 
-    println!("{:?}", parsed.collect::<Vec<_>>());
+    println!("{:?}", parsed);
 }
