@@ -101,9 +101,16 @@ impl Expression {
     }
 }
 
-fn main() {
-    let calculator_tokenizer = CalculatorTokenizer {}.filter(|i| *i != CalculatorToken::Whitespace);
+fn calculator_tokenizer()
+-> impl Parser<Input = char, Output = CalculatorToken, Error = CalculatorTokenizerError> {
+    CalculatorTokenizer {}.filter(|i| *i != CalculatorToken::Whitespace)
+}
 
+fn calculator_parser() -> impl Parser<
+    Input = Result<CalculatorToken, CalculatorTokenizerError>,
+    Output = Expression,
+    Error = CalculatorParserError,
+> {
     let number_parser = TransformToken(
         |tok: Option<Result<CalculatorToken, CalculatorTokenizerError>>| match tok {
             Some(Ok(CalculatorToken::Number(n))) => Ok(n),
@@ -144,13 +151,16 @@ fn main() {
 
     let statement_parser = Apply(Seq(operation_parser, semicolon_parser), |v| v.0);
 
-    let calculator_parser = statement_parser;
+    statement_parser
+}
 
-    let tokenized = calculator_tokenizer
-        .parse("4 / 5;".chars().peekable())
-        .peekable();
+fn main() {
+    let tokenizer = calculator_tokenizer();
+    let parser = calculator_parser();
 
-    let parsed = calculator_parser
+    let tokenized = tokenizer.parse("4 / 5;".chars().peekable()).peekable();
+
+    let parsed = parser
         .parse(tokenized)
         .map(|exp| exp.and_then(|e| Ok(e.evaluate())))
         .collect::<Vec<_>>();
